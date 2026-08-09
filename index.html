@@ -2611,7 +2611,6 @@ function ptRenderPlans(){
     <div class="dc-head" style="color:${c};display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       <span style="white-space:nowrap;font-size:11px;letter-spacing:1px">${PT_LABELS[i]||'PLAN '+(i+1)}</span>
       <input type="text" id="pt_plan_name" style="flex:1;min-width:90px;font-size:12px;padding:3px 8px;font-family:'Noto Sans JP',sans-serif;color:${c};border:1px solid ${bd};border-radius:2px;background:${bg}" placeholder="${PT_EX[i]||'プラン名を入力'}" oninput="ptRenderTabLabels()" value="${(p.name||'').replace(/"/g,'&quot;')}">
-      <button onclick="ptAutoName()" title="プラン名を自動生成" style="font-size:10px;padding:3px 8px;background:${bg};border:1px solid ${bd};color:${c};border-radius:2px;cursor:pointer;white-space:nowrap">自動</button>
       ${_ptPlans.length>1?`<button onclick="ptRemovePlan()" title="このプランを削除" style="font-size:11px;padding:2px 6px;background:none;border:1px solid var(--border);color:var(--text-dim);border-radius:2px;cursor:pointer;line-height:1.2">×</button>`:''}
     </div>
     <div class="dr">
