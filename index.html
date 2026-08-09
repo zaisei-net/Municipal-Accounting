@@ -2731,32 +2731,61 @@ function ptCalc(){
 
 // ── 減税計画：プラン名自動生成 ────────────────────────────
 function ptAutoName(){
-  const i=_ptActiveIdx;
-  const hasDyn = $('pt_taxTableWrap').style.display !== 'none';
-  let extraTot=0, taxTot=0;
-  if(hasDyn){
-    document.querySelectorAll('#pt_taxTbody tr[data-taxtype]').forEach(tr=>{
-      if(tr.dataset.summary==='1') return;
-      taxTot+=parseFloat(tr.dataset.amount)||0;
-      extraTot+=parseFloat(tr.dataset.extra)||0;
-    });
-  } else {
-    extraTot = ptN('pt_e1')+ptN('pt_e2')+ptN('pt_e3')+ptN('pt_e4');
-    taxTot   = ptN('pt_t1')+ptN('pt_t2')+ptN('pt_t3')+ptN('pt_t4');
-  }
-  const exp = ptN('pt_exp');
-  const amt = ptN('pt_plan_amt');
+  const i = _ptActiveIdx;
 
-  let name;
-  if(extraTot>0 && amt>0 && Math.abs(extraTot-amt)/Math.max(extraTot,amt)<0.15){
-    name='超過課税の廃止';
-  } else if(taxTot>0 && amt>0){
-    name='税収'+(amt/taxTot*100).toFixed(0)+'%削減';
-  } else if(exp>0 && amt>0){
-    name='歳出'+(amt/exp*100).toFixed(0)+'%削減';
-  } else {
-    name=PT_JA[i]||'プラン'+(i+1);
-  }
+  const checkedOf = id => [...document.querySelectorAll('.'+id+'-cb')].filter(cb=>cb.checked);
+  const idxOf = cb => parseInt(cb.id.split('_').pop());
+  const labelOf = (id, idx) => {
+    const lbl = document.querySelector('label[for="'+id+'_cb_'+idx+'"]');
+    if(!lbl) return null;
+    const t = (lbl.firstChild?.nodeValue||'').trim();
+    return t || lbl.textContent.split('（')[0].trim();
+  };
+  const selOf = (id, idx) => { const s=document.getElementById(id+'_sel_'+idx); return s?parseInt(s.value):10; };
+  const grpOf = id => { const s=document.getElementById(id+'_pct'); return s?parseInt(s.value):10; };
+  const pctStr = r => r===100?'廃止':r+'%引下げ';
+
+  const parts = [];
+
+  // ① 超過課税の廃止
+  const s1=checkedOf('gp_s1');
+  if(s1.length===1){ parts.push((labelOf('gp_s1',idxOf(s1[0]))||'')+'超過課税廃止'); }
+  else if(s1.length>1){ parts.push('超過課税廃止'); }
+
+  // ② 法定外税の廃止
+  const s2=checkedOf('gp_s2');
+  if(s2.length===1){ parts.push((labelOf('gp_s2',idxOf(s2[0]))||'法定外税')+'廃止'); }
+  else if(s2.length>1){ parts.push('法定外税廃止'); }
+
+  // ③ 赤字税の廃止
+  const s3=checkedOf('gp_s3');
+  if(s3.length===1){ parts.push((labelOf('gp_s3',idxOf(s3[0]))||'赤字税')+'廃止'); }
+  else if(s3.length>1){ parts.push('赤字税廃止'); }
+
+  // ④ 法定任意目的税の廃止
+  const s4=checkedOf('gp_s4');
+  if(s4.length===1){ parts.push((labelOf('gp_s4',idxOf(s4[0]))||'目的税')+'廃止'); }
+  else if(s4.length>1){ parts.push('都市計画税等廃止'); }
+
+  // ⑤ 法定目的税（check-select）
+  const s5=checkedOf('gp_s5');
+  if(s5.length===1){ const idx=idxOf(s5[0]); parts.push((labelOf('gp_s5',idx)||'法定目的税')+pctStr(selOf('gp_s5',idx))); }
+  else if(s5.length>1){ parts.push('法定目的税廃止'); }
+
+  // ⑥ 住民税（pct-select）
+  const s6=checkedOf('gp_s6');
+  if(s6.length===1){ const idx=idxOf(s6[0]); parts.push((labelOf('gp_s6',idx)||'住民税')+pctStr(selOf('gp_s6',idx)||grpOf('gp_s6'))); }
+  else if(s6.length>1){ parts.push('住民税'+pctStr(grpOf('gp_s6'))); }
+
+  // ⑦ その他普通税（pct-select）
+  const s7=checkedOf('gp_s7');
+  if(s7.length===1){ const idx=idxOf(s7[0]); parts.push((labelOf('gp_s7',idx)||'普通税')+pctStr(selOf('gp_s7',idx)||grpOf('gp_s7'))); }
+  else if(s7.length>1){ parts.push('普通税'+pctStr(grpOf('gp_s7'))); }
+
+  const name = parts.length===0
+    ? (PT_JA[i]||'プラン'+(i+1))
+    : parts.length<=2 ? parts.join('＋') : parts.slice(0,2).join('＋')+'他';
+
   const nameEl=$('pt_plan_name'); if(nameEl) nameEl.value=name;
   if(_ptPlans[i]) _ptPlans[i].name=name;
   ptRenderTabLabels();
