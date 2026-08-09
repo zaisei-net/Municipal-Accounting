@@ -2783,7 +2783,7 @@ function ptAutoName(){
   } else if(sections.length<=2){
     name = sections.map(s=>s.name).join('＋');
   } else {
-    name = sections.slice(0,2).map(s=>s.name).join('＋')+'他'+(sections.length-2)+'項目';
+    name = sections.slice(0,2).map(s=>s.name).join('＋')+'他'+(sections.length-2)+'税目減税';
   }
 
   const nameEl=$('pt_plan_name'); if(nameEl) nameEl.value=name;
