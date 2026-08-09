@@ -2812,7 +2812,8 @@ function ptSaveImage(){
 
   const fname=(ptS('pt_muni')||'減税計画')+'_サマリー.png';
   const a=document.createElement('a');
-  a.download=fname; a.href=canvas.toDataURL('image/png'); a.click();
+  a.download=fname; a.href=canvas.toDataURL('image/png');
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }
 
 // ── 減税計画：共有リンク生成 ──────────────────────────────
@@ -3123,6 +3124,7 @@ function gpCalc(){
     const el=$('pt_plan_amt'); if(el){ el.value=grand||''; }
   }
   ptCalc();
+  ptAutoName();
 }
 
 function ptFill(d, ds){
