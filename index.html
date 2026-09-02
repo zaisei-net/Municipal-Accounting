@@ -788,7 +788,9 @@ footer{text-align:center;padding:32px 0 14px;font-size:11px;color:var(--text-dim
         <div style="display:flex;gap:0;border-bottom:1px solid var(--border2)">
           <div style="width:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--surface3);font-size:13px;color:var(--accent);font-weight:700;border-right:1px solid var(--border2)">②</div>
           <div style="padding:12px 16px;font-size:12px;color:var(--text);line-height:1.85;flex:1">
-            <span style="color:var(--text-bright);font-weight:700">市町村たばこ税・事業所税</span>は一定税率のため、減税する際は<span style="color:var(--accent2)">地方税法第6条・第7条</span>の課税免除／不均一課税／一部課税やその他の減免を適用してください。
+以下の税目は<span style="color:var(--danger);font-weight:700">一定税率</span>のため条例での税率変更はできません。減税する際は<span style="color:var(--accent2)">地方税法第6条・第7条</span>の課税免除／不均一課税／一部課税等の減免措置を適用してください。<br>
+            <span style="color:var(--text-bright);font-weight:700">【道府県】</span>道府県民税（利子割・配当割・株式等譲渡所得割）・地方消費税・道府県たばこ税・軽油引取税・鉱区税・狩猟税<br>
+            <span style="color:var(--text-bright);font-weight:700">【市町村】</span>市町村たばこ税・特別土地保有税・事業所税
           </div>
         </div>
 
@@ -2970,7 +2972,10 @@ function buildGenzeiPlan(taxDetail, exp, isPref, muniName) {
   // ①②③⑤⑥の対象パターン（①③で利用するため先に定義）
   const _s4pat = /水利地益税|都市計画税/;
   const _s5pat = /狩猟税|入湯税|事業所税/;
-  const _s6pat = /均等割|所得割|法人税割|配当割|利子割/;
+  const _s6pat = /均等割|所得割|法人税割|配当割|利子割|株式等譲渡所得割/;
+  // 一定税率のため条例での税率変更不可→計画対象にはするが地税法第6条・第7条の課税免除／不均一課税として注意喚起
+  const _fixedPat = /利子割|配当割|株式等譲渡所得割|地方消費税|道府県たばこ税|市町村たばこ税|軽油引取税|鉱区税|特別土地保有税|自動車取得税|狩猟税|事業所税/;
+  const _fixedNote = '一定税率（地税法第6条・第7条の課税免除／不均一課税を適用）';
   // extra_taxを除いた標準税率分 amount（①廃止後の⑥⑦計算基準）
   const stdAmt = r => Math.max(0, (r.amount||0) - (r.extra_tax||0));
 
@@ -2999,6 +3004,7 @@ function buildGenzeiPlan(taxDetail, exp, isPref, muniName) {
       const rs=[];
       if(r.amount<=500) rs.push('50万円以下');
       if(totAmt>0&&r.amount/totAmt*100<=0.1) rs.push('構成比'+(r.amount/totAmt*100).toFixed(2)+'%');
+      if(_fixedPat.test(r.label||'')) rs.push(_fixedNote);
       return {label:cl(r.label), amount:r.amount, note:rs.join(' / ')};
     }));
   const sec3set = new Set(sec3Items);
@@ -3019,20 +3025,22 @@ function buildGenzeiPlan(taxDetail, exp, isPref, muniName) {
   const jims  = items.find(r => /事業所税/.test(r.label||'') && !/法定外/.test(r.label||''));
   const s5sub = isPref ? '狩猟税' : '入湯税・事業所税';
   gpSec(container,'gp_s5','⑤','法定目的税の税率引下げ・廃止',s5sub,'check-select',50,
-    [kary&&{label:'狩猟税',  amount:kary.amount, forceAbol:true},
+    [kary&&{label:'狩猟税',  amount:kary.amount, note:_fixedNote},
      nyut&&{label:'入湯税',  amount:nyut.amount},
-     jims&&{label:'事業所税',amount:jims.amount}].filter(Boolean));
+     jims&&{label:'事業所税',amount:jims.amount, note:_fixedNote}].filter(Boolean));
 
   // ⑥ 住民税の引下げ（base は超過課税廃止後の標準税率分、超過課税分含むチェックで全額対象）
   const s6 = items.filter(r => _s6pat.test(r.label||'') && !/法定外/.test(r.label||''));
   gpSec(container,'gp_s6','⑥',tl+'民税（住民税）の引下げ',null,'pct-select',10,
-    s6.map(r => ({label:cl(r.label), amount:stdAmt(r), extra_tax:r.extra_tax||0, fullAmount:r.amount||0})));
+    s6.map(r => ({label:cl(r.label), amount:stdAmt(r), extra_tax:r.extra_tax||0, fullAmount:r.amount||0,
+                  note:_fixedPat.test(r.label||'') ? _fixedNote : null})));
 
   // ⑦ その他普通税の引下げ（③廃止対象を除外、base は超過課税廃止後の標準税率分）
   const s6set = new Set(s6);
   gpSec(container,'gp_s7','⑦','その他の普通税の引下げ',null,'pct-select',10,
     items.filter(r => /普通税/.test(r.tax1||'') && !/法定外/.test(r.label||'') && !s6set.has(r) && !sec3set.has(r))
-         .map(r => ({label:cl(r.label), amount:stdAmt(r), extra_tax:r.extra_tax||0, fullAmount:r.amount||0})));
+         .map(r => ({label:cl(r.label), amount:stdAmt(r), extra_tax:r.extra_tax||0, fullAmount:r.amount||0,
+                     note:_fixedPat.test(r.label||'') ? _fixedNote : null})));
 
   $('gp_wrap').style.display='';
   const p1r=$('gp_p1_row');  if(p1r) p1r.style.display='none';
