@@ -1465,6 +1465,47 @@ function ddOnYear() {
 
 function rebuildDrilldown() {
   ddBuildPref('');
+  _applyURLSelection();
+}
+
+// URL直リンク: ?pref=高知県&muni=香美市&fy=令和6年度[&tab=plantax]
+let _urlSelDone = false;
+function _applyURLSelection() {
+  if (_urlSelDone) return;
+  const p = new URLSearchParams(location.search);
+  const pref = p.get('pref'), muni = p.get('muni'), fy = p.get('fy'), tab = p.get('tab');
+  if (!pref) return;
+  // 市町村タブ
+  if (muni) {
+    const ddP = $('ddPref');
+    if (![...ddP.options].some(o => o.value === pref)) return;
+    ddP.value = pref;
+    ddBuildMuni(pref, muni);
+    const ddM = $('ddMuni');
+    if (ddM.value !== muni) return;
+    if (fy) {
+      ddBuildYear(pref, muni, fy);
+      if ($('ddYear').value === fy) {
+        ddShowData(pref, muni, fy);
+        _urlSelDone = true;
+        if (tab) { const t = $(tab==='plantax'?'tab-plantax':'tab-'+tab); if(t) t.click(); }
+      }
+    } else { _urlSelDone = true; }
+  } else {
+    // 都道府県タブ
+    const ddP = $('ddPrefPref');
+    if (![...ddP.options].some(o => o.value === pref)) return;
+    ddP.value = pref;
+    ddOnPrefPref();
+    if (fy) {
+      const ddY = $('ddPrefYear');
+      if ([...ddY.options].some(o => o.value === fy)) { ddY.value = fy; ddOnPrefYear(); }
+    }
+    _urlSelDone = true;
+    // 都道府県タブを表示
+    const prefTab = document.querySelector('.sel-tab[id="selTabPref"]');
+    if (prefTab) prefTab.click();
+  }
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -2850,6 +2891,11 @@ function ptSaveImage(){
 // ── 減税計画：共有リンク生成 ──────────────────────────────
 function ptShare(){
   const params=new URLSearchParams();
+  // 自治体・年度選択を URL に含める
+  const ddP=$('ddPref'),ddM=$('ddMuni'),ddY=$('ddYear');
+  if(ddP&&ddP.value) params.set('pref',ddP.value);
+  if(ddM&&ddM.value) params.set('muni',ddM.value);
+  if(ddY&&ddY.value) params.set('fy',ddY.value);
   ['pt_muni','pt_fy','pt_exp',
    'pt_t1','pt_e1','pt_t2','pt_e2','pt_t3','pt_e3','pt_t4','pt_e4',
    'pt_p1','pt_p2','pt_p3'
