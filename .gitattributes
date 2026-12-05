@@ -1,0 +1,4 @@
+.githooks/* text eol=lf
+checks/*.py text eol=lf
+checks/*.json text eol=lf
+checks/*.csv text eol=lf
