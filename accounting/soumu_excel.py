@@ -20,7 +20,7 @@ from typing import Generator
 
 import pandas as pd
 
-from .core import BalanceSheet
+from .core import ActivityCostStatement, BalanceSheet, CashFlowStatement
 
 # --- 行インデックス（pandas 0-based） ---
 _ROW_ENTITY   = 3   # 団体名
@@ -50,6 +50,20 @@ _RENEWAL_ROWS = [
     38,   # 物品
 ]
 
+# --- PL 行インデックス ---
+_ROW_PERSONNEL   = 99   # 人件費
+_ROW_GOODS       = 104  # 物件費等
+_ROW_DEPREC      = 107  # 減価償却費
+_ROW_TRANSFER    = 113  # 移転費用
+_ROW_INTEREST    = 110  # 支払利息
+_ROW_FEE_REV     = 119  # 使用料及び手数料
+_ROW_OTHER_REV   = 120  # その他収益
+
+# --- CF 行インデックス ---
+_ROW_ADMIN_CF    = 181  # 業務活動収支
+_ROW_INVEST_CF   = 194  # 投資活動収支
+_ROW_FINANCE_CF  = 201  # 財務活動収支
+
 _ACCT_MAP = {
     "一般会計等": "general",
     "全体":       "whole",
@@ -77,14 +91,13 @@ def read_sheet(
     df: pd.DataFrame,
     entity_type: str,
     fiscal_year: int,
-) -> Generator[BalanceSheet, None, None]:
+) -> Generator[tuple[BalanceSheet, ActivityCostStatement, CashFlowStatement], None, None]:
     """
-    シートのDataFrameから全団体×全会計区分のBalanceSheetを生成する。
+    シートのDataFrameから全団体×全会計区分の(BS, PL, CF)タプルを生成する。
 
     entity_type: "municipality" または "prefecture"
     """
     n_cols = df.shape[1]
-    # col=6から3列ごとに団体開始列
     entity_start_cols = range(6, n_cols, 3)
 
     for start_col in entity_start_cols:
@@ -99,23 +112,20 @@ def read_sheet(
                 break
             acct_en = _ACCT_MAP[acct_ja]
 
+            # BS
             assets       = _to_int(df.iloc[_ROW_ASSETS, col])
             cur_assets   = _to_int(df.iloc[_ROW_CURRENT_ASSETS, col])
             inv_assets   = _to_int(df.iloc[_ROW_INVEST_ASSETS, col])
-            # 固定資産 = 資産合計 - 流動資産 - 繰延資産 - 投資その他
-            # 簡易: fixed = 資産合計 - 流動資産 - 投資その他（繰延資産は小さいため無視）
             fixed_assets = assets - cur_assets - inv_assets
-
             liab         = _to_int(df.iloc[_ROW_LIAB, col])
             cur_liab     = _to_int(df.iloc[_ROW_CURRENT_LIAB, col])
             bonds        = _to_int(df.iloc[_ROW_BONDS, col])
             retire       = _to_int(df.iloc[_ROW_RETIRE, col])
             other_long   = liab - cur_liab - bonds - retire
-
             net          = _to_int(df.iloc[_ROW_NET, col])
             renewal      = _renewal(df, col)
 
-            yield BalanceSheet(
+            bs = BalanceSheet(
                 entity_id=entity_id,
                 entity_type=entity_type,
                 fiscal_year=fiscal_year,
@@ -131,6 +141,34 @@ def read_sheet(
                 renewal_reserve=renewal,
             )
 
+            # PL
+            pl = ActivityCostStatement(
+                entity_id=entity_id,
+                entity_type=entity_type,
+                fiscal_year=fiscal_year,
+                accounting_type=acct_en,
+                personnel_cost=_to_int(df.iloc[_ROW_PERSONNEL, col]),
+                goods_service_cost=_to_int(df.iloc[_ROW_GOODS, col]),
+                depreciation=_to_int(df.iloc[_ROW_DEPREC, col]),
+                transfer_expenditure=_to_int(df.iloc[_ROW_TRANSFER, col]),
+                financial_cost=_to_int(df.iloc[_ROW_INTEREST, col]),
+                fee_revenue=_to_int(df.iloc[_ROW_FEE_REV, col]),
+                other_revenue=_to_int(df.iloc[_ROW_OTHER_REV, col]),
+            )
+
+            # CF
+            cf = CashFlowStatement(
+                entity_id=entity_id,
+                entity_type=entity_type,
+                fiscal_year=fiscal_year,
+                accounting_type=acct_en,
+                admin_cf=_to_int(df.iloc[_ROW_ADMIN_CF, col]),
+                invest_cf=_to_int(df.iloc[_ROW_INVEST_CF, col]),
+                finance_cf=_to_int(df.iloc[_ROW_FINANCE_CF, col]),
+            )
+
+            yield bs, pl, cf
+
 
 def _parse_year(sheet_name: str) -> int:
     """'R6_鳥取県' → 2024（令和6年度）"""
@@ -144,18 +182,17 @@ def _parse_year(sheet_name: str) -> int:
 def load_muni_file(
     path: str | Path,
     sheet_prefix: str = "R6",
-) -> list[BalanceSheet]:
+) -> list[tuple[BalanceSheet, ActivityCostStatement, CashFlowStatement]]:
     """
     市区町村ファイル（例: tottori_r6.xlsx）を読み込む。
-
-    sheet_prefix: "R6" を指定すると R6_* シートを使う。
+    各団体×会計区分の (BS, PL, CF) タプルのリストを返す。
     """
     xl = pd.ExcelFile(path, engine="openpyxl")
     sheets = [s for s in xl.sheet_names if s.startswith(f"{sheet_prefix}_")]
     if not sheets:
         raise ValueError(f"シート '{sheet_prefix}_*' が見つかりません: {path}")
 
-    result: list[BalanceSheet] = []
+    result = []
     for sheet in sheets:
         df = xl.parse(sheet, header=None)
         year = _parse_year(sheet)
@@ -166,7 +203,7 @@ def load_muni_file(
 def load_pref_file(
     path: str | Path,
     sheet_prefix: str = "R6",
-) -> list[BalanceSheet]:
+) -> list[tuple[BalanceSheet, ActivityCostStatement, CashFlowStatement]]:
     """
     都道府県ファイル（例: pref_all_r6.xlsx）を読み込む。
     """
@@ -175,7 +212,7 @@ def load_pref_file(
     if not sheets:
         raise ValueError(f"シート '{sheet_prefix}_*' が見つかりません: {path}")
 
-    result: list[BalanceSheet] = []
+    result = []
     for sheet in sheets:
         df = xl.parse(sheet, header=None)
         year = _parse_year(sheet)

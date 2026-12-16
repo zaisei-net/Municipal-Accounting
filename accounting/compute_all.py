@@ -14,7 +14,8 @@
 出力列:
   entity_id, entity_type, fiscal_year, accounting_type,
   population, total_assets_1000yen, total_liabilities_1000yen,
-  renewal_reserve_1000yen, future_tax_1000yen, future_tax_per_capita_yen
+  renewal_reserve_1000yen, future_tax_1000yen, future_tax_per_capita_yen,
+  net_cost_1000yen, admin_cf_1000yen, invest_cf_1000yen, finance_cf_1000yen
 """
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from .core import BalanceSheet, citizen_burden_from_bs
+from .core import ActivityCostStatement, BalanceSheet, CashFlowStatement, citizen_burden_from_bs
 from .population import load_muni_population, load_pref_population
 from .soumu_excel import load_muni_file, load_pref_file
 from .urls import MUNI_URLS, MUNI_INDEX_URL, PREF_URL, PREF_INDEX_URL
@@ -65,7 +66,12 @@ def compute(
 
     rows: list[dict] = []
 
-    def _append(bs: BalanceSheet, pop: int | None) -> None:
+    def _append(
+        bs: BalanceSheet,
+        pl: ActivityCostStatement,
+        cf: CashFlowStatement,
+        pop: int | None,
+    ) -> None:
         if pop is None or pop == 0:
             return
         cb = citizen_burden_from_bs(bs, pop)
@@ -80,12 +86,16 @@ def compute(
             "renewal_reserve_1000yen":      bs.renewal_reserve,
             "future_tax_1000yen":           cb.future_tax,
             "future_tax_per_capita_yen":    round(cb.future_tax_per_capita * 1000),
+            "net_cost_1000yen":             pl.net_cost,
+            "admin_cf_1000yen":             cf.admin_cf,
+            "invest_cf_1000yen":            cf.invest_cf,
+            "finance_cf_1000yen":           cf.finance_cf,
         })
 
     # 都道府県
     pf = pref_path or _download(PREF_URL, cache_dir, "pref_all_r6.xlsx")
-    for bs in load_pref_file(pf):
-        _append(bs, pref_pop.get(bs.entity_id))
+    for bs, pl, cf in load_pref_file(pf):
+        _append(bs, pl, cf, pref_pop.get(bs.entity_id))
 
     # 市区町村（都道府県別）
     target_prefs = prefectures or list(MUNI_URLS.keys())
@@ -96,8 +106,8 @@ def compute(
             continue
         fname = f"muni_{pref_name}_r6.xlsx"
         path = _download(url, cache_dir, fname)
-        for bs in load_muni_file(path):
-            _append(bs, muni_pop.get(bs.entity_id))
+        for bs, pl, cf in load_muni_file(path):
+            _append(bs, pl, cf, muni_pop.get(bs.entity_id))
 
     return rows
 

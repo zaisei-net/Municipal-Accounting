@@ -55,6 +55,47 @@ class CitizenBurden:
         return self.future_tax / self.population  # 千円/人
 
 
+@dataclass
+class ActivityCostStatement:
+    """行政コスト計算書（PL相当）"""
+    entity_id: str
+    entity_type: str
+    fiscal_year: int
+    accounting_type: str
+    # 費用
+    personnel_cost: int          # 人件費（row99）
+    goods_service_cost: int      # 物件費等（row104）
+    depreciation: int            # 減価償却費（row107）
+    transfer_expenditure: int    # 移転費用（row113）
+    financial_cost: int          # 支払利息（row110）
+    # 収益
+    fee_revenue: int             # 使用料及び手数料（row119）
+    other_revenue: int           # その他収益（row120）
+
+    @property
+    def net_cost(self) -> int:
+        total_cost = (self.personnel_cost + self.goods_service_cost
+                      + self.transfer_expenditure + self.financial_cost)
+        total_rev = self.fee_revenue + self.other_revenue
+        return total_cost - total_rev
+
+
+@dataclass
+class CashFlowStatement:
+    """資金収支計算書（CF）"""
+    entity_id: str
+    entity_type: str
+    fiscal_year: int
+    accounting_type: str
+    admin_cf: int    # 業務活動収支（row181）
+    invest_cf: int   # 投資活動収支（row194）
+    finance_cf: int  # 財務活動収支（row201）
+
+    @property
+    def total_cf(self) -> int:
+        return self.admin_cf + self.invest_cf + self.finance_cf
+
+
 def citizen_burden_from_bs(bs: BalanceSheet, population: int) -> CitizenBurden:
     return CitizenBurden(
         entity_id=bs.entity_id,
