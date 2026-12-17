@@ -72,10 +72,16 @@ _ACCT_MAP = {
 
 
 def _to_int(v) -> int:
-    """百万円の値を千円整数に変換。'-' または NaN は 0。"""
-    if pd.isna(v) or str(v).strip() == "-":
+    """百万円の値を千円整数に変換。'-' / '‐' / NaN は 0。"""
+    if pd.isna(v):
         return 0
-    return int(float(v) * 1000)
+    s = str(v).strip()
+    if not s or s in ("-", "‐", "－", "−", "ー"):
+        return 0
+    try:
+        return int(float(s) * 1000)
+    except ValueError:
+        return 0
 
 
 def _renewal(df: pd.DataFrame, col: int) -> int:
