@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>吉田方式 公会計データベース</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f5f7;--surface:#ffffff;--surface2:#eef0f4;--surface3:#e8eaef;
+  --border:#d0d4de;--border2:#c4c8d4;
+  --accent:#8a5c0a;--accent2:#1a5f8a;--accent3:#1a6e38;--danger:#cc3333;
+  --text:#2a2e3d;--text-dim:#555e72;--text-bright:#1a1e2b;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Noto Sans JP',sans-serif;min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,0,0,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.04) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+.container{max-width:1100px;margin:0 auto;padding:36px 24px 80px;position:relative;z-index:1;}
+
+header{text-align:center;margin-bottom:36px;}
+header::after{content:'';display:block;width:80px;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);margin:20px auto 0;}
+.header-badge{display:inline-block;font-size:11px;letter-spacing:3px;color:var(--accent);border:1px solid rgba(138,92,10,.4);padding:4px 14px;margin-bottom:16px;}
+h1{font-size:clamp(18px,3vw,26px);font-weight:700;color:var(--text-bright);letter-spacing:.06em;}
+h1 em{color:var(--accent);font-style:normal;}
+.subtitle{margin-top:8px;font-size:12px;color:var(--text-dim);letter-spacing:.08em;}
+.nav-link{display:inline-block;margin-top:14px;font-size:12px;color:var(--accent2);text-decoration:none;border-bottom:1px solid rgba(26,95,138,.3);padding-bottom:1px;}
+.nav-link:hover{color:var(--accent);}
+
+.note-box{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:0 4px 4px 0;padding:12px 16px;margin-bottom:28px;font-size:12px;color:var(--text-dim);line-height:1.8;}
+.note-box strong{color:var(--accent);}
+
+.controls{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:20px 24px;margin-bottom:20px;position:relative;}
+.controls::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);border-radius:4px 4px 0 0;}
+.ctrl-row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;}
+.ctrl-col{display:flex;flex-direction:column;gap:5px;}
+.ctrl-label{font-size:10px;letter-spacing:2px;color:var(--text-dim);}
+.ctrl-select{background:var(--surface2);border:1px solid var(--border);border-radius:3px;padding:8px 32px 8px 12px;font-size:13px;font-family:'Noto Sans JP',sans-serif;color:var(--text-bright);outline:none;cursor:pointer;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b748a' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;}
+.ctrl-select:focus{border-color:var(--accent);}
+.search-wrap{flex:1;min-width:200px;}
+.search-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:3px;padding:8px 12px;font-size:14px;font-family:'Noto Sans JP',sans-serif;color:var(--text-bright);outline:none;}
+.search-input:focus{border-color:var(--accent);}
+.count-label{font-size:12px;color:var(--text-dim);align-self:flex-end;white-space:nowrap;}
+
+.loading{text-align:center;padding:60px 24px;color:var(--text-dim);font-size:14px;}
+.loading::after{content:'';display:inline-block;width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin-left:10px;vertical-align:middle;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.error-msg{text-align:center;padding:40px;color:var(--danger);font-size:14px;}
+
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+thead th{background:var(--surface2);border-bottom:2px solid var(--border);padding:10px 12px;text-align:left;white-space:nowrap;cursor:pointer;user-select:none;font-size:11px;letter-spacing:1px;color:var(--text-dim);}
+thead th:hover{color:var(--accent);}
+thead th.sorted{color:var(--accent);}
+thead th.sorted::after{content:' ↓';font-size:10px;}
+thead th.sorted.asc::after{content:' ↑';}
+tbody tr{border-bottom:1px solid var(--border2);transition:background .1s;}
+tbody tr:hover{background:rgba(138,92,10,.04);}
+tbody td{padding:9px 12px;white-space:nowrap;}
+td.rank{color:var(--text-dim);font-family:'Share Tech Mono',monospace;font-size:12px;width:40px;}
+td.name{font-weight:700;color:var(--text-bright);}
+td.num{text-align:right;font-family:'Share Tech Mono',monospace;}
+td.num.neg{color:var(--accent3);}
+td.num.pos{color:var(--danger);}
+td.na{color:var(--border2);text-align:center;font-size:11px;}
+
+.pager{display:flex;align-items:center;gap:8px;margin-top:16px;justify-content:center;flex-wrap:wrap;}
+.pager-btn{padding:6px 14px;border:1px solid var(--border);border-radius:3px;background:var(--surface2);font-size:12px;cursor:pointer;color:var(--text-dim);font-family:'Noto Sans JP',sans-serif;}
+.pager-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent);}
+.pager-btn:disabled{opacity:.4;cursor:default;}
+.pager-info{font-size:12px;color:var(--text-dim);}
+
+.stat-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px;}
+.stat-card{flex:1;min-width:140px;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:14px 16px;}
+.stat-card-label{font-size:10px;letter-spacing:2px;color:var(--text-dim);margin-bottom:6px;}
+.stat-card-val{font-size:18px;font-weight:700;color:var(--accent);font-family:'Share Tech Mono',monospace;}
+.stat-card-sub{font-size:11px;color:var(--text-dim);margin-top:3px;}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <div class="header-badge">YOSHIDA METHOD</div>
+  <h1>吉田方式 <em>公会計</em> データベース</h1>
+  <div class="subtitle">納税者会計（吉田寛・公会計研究所）による地方自治体財務評価 / 令和6年度</div>
+  <a href="index.html" class="nav-link">← 決算カードビューアへ</a>
+</header>
+
+<div class="note-box">
+  <strong>将来の税金</strong> = 負債合計 + 更新引当金（管理引当金）－ 資産合計。現在の資産価値を上回る負債・引当金の超過分であり、将来世代が負担する費用の目安。<br>
+  出典: 吉田寛「彦根市民の貸借対照表」（令和5年）・「大田原市の貸借対照表」（令和元年）ほか。更新引当金は取得原価主義に基づく管理引当金（減価償却累計額の合計）。団体間で対象資産の除外範囲に差がある場合あり。
+</div>
+
+<div class="controls">
+  <div class="ctrl-row">
+    <div class="ctrl-col">
+      <div class="ctrl-label">団体区分</div>
+      <select class="ctrl-select" id="sel-type">
+        <option value="pref">都道府県</option>
+        <option value="muni">市区町村</option>
+      </select>
+    </div>
+    <div class="ctrl-col">
+      <div class="ctrl-label">会計区分</div>
+      <select class="ctrl-select" id="sel-acct">
+        <option value="general">一般会計</option>
+        <option value="whole">全体会計</option>
+        <option value="consolidated">連結</option>
+      </select>
+    </div>
+    <div class="search-wrap ctrl-col">
+      <div class="ctrl-label">検索</div>
+      <input type="text" class="search-input" id="search" placeholder="団体名で絞り込み…">
+    </div>
+    <div class="count-label" id="count-label"></div>
+  </div>
+</div>
+
+<div class="stat-row" id="stat-row"></div>
+
+<div id="main">
+  <div class="loading" id="loading">データを読み込んでいます</div>
+  <div class="error-msg" id="error" style="display:none"></div>
+  <div id="table-area" style="display:none">
+    <div class="table-wrap">
+      <table>
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="pager" id="pager"></div>
+  </div>
+</div>
+
+</div>
+
+<script>
+const GITHUB_RAW = 'https://raw.githubusercontent.com/zaisei-net/jsons/refs/heads/main';
+const DATA_URL = `${GITHUB_RAW}/yoshida/yoshida_r6.json`;
+const PAGE_SIZE = 100;
+
+const PREFS = new Set([
+  '北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県',
+  '茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県',
+  '新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県',
+  '静岡県','愛知県','三重県','滋賀県','京都府','大阪府','兵庫県',
+  '奈良県','和歌山県','鳥取県','島根県','岡山県','広島県','山口県',
+  '徳島県','香川県','愛媛県','高知県','福岡県','佐賀県','長崎県',
+  '熊本県','大分県','宮崎県','鹿児島県','沖縄県'
+]);
+
+const ACCT_LABEL = {general:'一般会計', whole:'全体会計', consolidated:'連結'};
+
+const COLS = [
+  {key:'rank',      label:'順位', sortable:false},
+  {key:'name',      label:'団体名', sortable:true},
+  {key:'future_tax_per_capita_yen', label:'将来の税金\n(円/人)', sortable:true, fmt:v=>v==null?null:v.toLocaleString()},
+  {key:'future_tax_1000yen', label:'将来の税金\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
+  {key:'renewal_reserve_1000yen', label:'更新引当金\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
+  {key:'total_assets_1000yen', label:'資産合計\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
+  {key:'total_liabilities_1000yen', label:'負債合計\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
+  {key:'net_cost_1000yen', label:'純行政コスト\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
+  {key:'admin_cf_1000yen', label:'業務活動CF\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
+  {key:'population', label:'人口', sortable:true, fmt:v=>v==null?null:v.toLocaleString()},
+];
+
+let allData = null;
+let sortKey = 'future_tax_per_capita_yen';
+let sortAsc = false;
+let currentPage = 1;
+
+function getRows() {
+  const type = document.getElementById('sel-type').value;
+  const acct = document.getElementById('sel-acct').value;
+  const q = document.getElementById('search').value.trim();
+  if (!allData) return [];
+  const rows = [];
+  for (const [name, accts] of Object.entries(allData)) {
+    const isPref = PREFS.has(name);
+    if (type === 'pref' && !isPref) continue;
+    if (type === 'muni' && isPref) continue;
+    if (q && !name.includes(q)) continue;
+    const d = accts[acct] || {};
+    rows.push({name, ...d});
+  }
+  rows.sort((a, b) => {
+    const av = a[sortKey], bv = b[sortKey];
+    if (av == null && bv == null) return 0;
+    if (av == null) return 1;
+    if (bv == null) return -1;
+    if (typeof av === 'string') return sortAsc ? av.localeCompare(bv,'ja') : bv.localeCompare(av,'ja');
+    return sortAsc ? av - bv : bv - av;
+  });
+  return rows;
+}
+
+function renderStats(rows) {
+  const sr = document.getElementById('stat-row');
+  const vals = rows.map(r => r.future_tax_per_capita_yen).filter(v => v != null);
+  if (!vals.length) { sr.innerHTML=''; return; }
+  const med = vals.slice().sort((a,b)=>a-b)[Math.floor(vals.length/2)];
+  const max = Math.max(...vals);
+  const maxName = rows.find(r => r.future_tax_per_capita_yen === max)?.name ?? '';
+  const min = Math.min(...vals);
+  const minName = rows.find(r => r.future_tax_per_capita_yen === min)?.name ?? '';
+  sr.innerHTML = `
+    <div class="stat-card"><div class="stat-card-label">最大（将来の税金/人）</div>
+      <div class="stat-card-val">${max.toLocaleString()}<span style="font-size:12px">円</span></div>
+      <div class="stat-card-sub">${maxName}</div></div>
+    <div class="stat-card"><div class="stat-card-label">中央値</div>
+      <div class="stat-card-val">${med.toLocaleString()}<span style="font-size:12px">円</span></div>
+      <div class="stat-card-sub">将来の税金/人</div></div>
+    <div class="stat-card"><div class="stat-card-label">最小</div>
+      <div class="stat-card-val">${min.toLocaleString()}<span style="font-size:12px">円</span></div>
+      <div class="stat-card-sub">${minName}</div></div>
+    <div class="stat-card"><div class="stat-card-label">表示団体数</div>
+      <div class="stat-card-val">${rows.length.toLocaleString()}</div>
+      <div class="stat-card-sub">団体</div></div>
+  `;
+}
+
+function renderTable() {
+  const rows = getRows();
+  document.getElementById('count-label').textContent = `${rows.length} 団体`;
+  renderStats(rows);
+
+  const thead = document.getElementById('thead');
+  thead.innerHTML = '<tr>' + COLS.map(c => {
+    const cls = c.key === sortKey ? (sortAsc ? 'sorted asc' : 'sorted') : '';
+    const style = c.key === 'rank' ? 'width:46px' : '';
+    const label = c.label.replace('\n','<br>');
+    return `<th class="${cls}" style="${style}" data-key="${c.key}">${label}</th>`;
+  }).join('') + '</tr>';
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  currentPage = Math.min(currentPage, totalPages);
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageRows = rows.slice(start, start + PAGE_SIZE);
+
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = pageRows.map((r, i) => {
+    const globalRank = start + i + 1;
+    return '<tr>' + COLS.map(c => {
+      if (c.key === 'rank') return `<td class="rank">${globalRank}</td>`;
+      if (c.key === 'name') return `<td class="name">${r.name}</td>`;
+      const v = r[c.key];
+      if (v == null) return '<td class="na">—</td>';
+      const fmt = c.fmt ? c.fmt(v) : v;
+      const numCls = typeof v === 'number' ? (v < 0 ? ' neg' : v > 0 && c.key.includes('future') ? ' pos' : '') : '';
+      return `<td class="num${numCls}">${fmt}</td>`;
+    }).join('') + '</tr>';
+  }).join('');
+
+  const pager = document.getElementById('pager');
+  if (totalPages <= 1) { pager.innerHTML = ''; return; }
+  pager.innerHTML = `
+    <button class="pager-btn" id="p-prev" ${currentPage===1?'disabled':''}>前へ</button>
+    <span class="pager-info">${currentPage} / ${totalPages} ページ</span>
+    <button class="pager-btn" id="p-next" ${currentPage===totalPages?'disabled':''}>次へ</button>
+  `;
+  document.getElementById('p-prev').onclick = () => { currentPage--; renderTable(); };
+  document.getElementById('p-next').onclick = () => { currentPage++; renderTable(); };
+}
+
+async function loadData() {
+  try {
+    const res = await fetch(DATA_URL);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    allData = await res.json();
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('table-area').style.display = '';
+    renderTable();
+  } catch(e) {
+    document.getElementById('loading').style.display = 'none';
+    const err = document.getElementById('error');
+    err.textContent = `データの読み込みに失敗しました: ${e.message}`;
+    err.style.display = '';
+  }
+}
+
+document.getElementById('thead').addEventListener('click', e => {
+  const th = e.target.closest('th');
+  if (!th) return;
+  const key = th.dataset.key;
+  const col = COLS.find(c => c.key === key);
+  if (!col || !col.sortable) return;
+  if (sortKey === key) sortAsc = !sortAsc;
+  else { sortKey = key; sortAsc = false; }
+  currentPage = 1;
+  renderTable();
+});
+
+['sel-type','sel-acct'].forEach(id => {
+  document.getElementById(id).addEventListener('change', () => { currentPage=1; renderTable(); });
+});
+document.getElementById('search').addEventListener('input', () => { currentPage=1; renderTable(); });
+
+loadData();
+</script>
+</body>
+</html>
