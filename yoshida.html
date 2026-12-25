@@ -90,7 +90,8 @@ td.na{color:var(--border2);text-align:center;font-size:11px;}
 
 <div class="note-box">
   <strong>将来の税金</strong> = 負債合計 + 更新引当金（管理引当金）－ 市長の資産。市長の資産は、現金預金、基金、投資、建設仮勘定などであり、道路や建物など供用中の公共財は市民の資産として引かない。将来の住民が負担する費用の目安である。<br>
-  更新引当金は、取得原価で計上した減価償却累計額の合計である。このページは道路、橋りょうなどの工作物を含める彦根市の方式で計算している。大田原市の方式は道路、橋りょう、トンネルを除くので、インフラの多い団体ほど額が小さくなる。<br>
+  更新引当金は、取得原価で計上した減価償却累計額の合計である。「将来の税金」の列は、道路、橋りょうなどの工作物を含める彦根市の方式で計算している。大田原市の方式は道路、橋りょう、トンネルを除く。<br>
+  「大田原市の方式の近似」の列は、更新引当金からインフラ資産の工作物の減価償却累計額を全部除いた額である。元の表には道路、橋りょう、トンネルだけの額がないので、河川、公園、下水道管などの分も除いている。このため、大田原市の方式で計算した額より小さく出る。<br>
   出典: 吉田寛「彦根市民の貸借対照表」（令和5年）・「大田原市の貸借対照表」（令和元年）ほか。元の数値は総務省が公表する統一的な基準による財務書類（令和6年度）である。<br>
   作成の過程: 式と方針は運営者が決め、計算のコードとこのページは AI（Claude）が書いた。彦根市の令和5年度の3つの会計区分で、原典の公表額との差が百万円単位の丸めの範囲に収まることを確かめた。
 </div>
@@ -159,6 +160,7 @@ const COLS = [
   {key:'rank',      label:'順位', sortable:false},
   {key:'name',      label:'団体名', sortable:true},
   {key:'future_tax_per_capita_yen', label:'将来の税金\n(円/人)', sortable:true, fmt:v=>v==null?null:v.toLocaleString()},
+  {key:'future_tax_otawara_per_capita_yen', label:'大田原市の方式の近似\n(円/人)', sortable:true, fmt:v=>v==null?null:v.toLocaleString()},
   {key:'future_tax_1000yen', label:'将来の税金\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
   {key:'renewal_reserve_1000yen', label:'更新引当金\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
   {key:'mayor_assets_1000yen', label:'市長の資産\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},

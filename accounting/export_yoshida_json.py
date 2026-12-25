@@ -44,6 +44,8 @@ import pandas as pd
 NUMERIC_COLS = [
     "future_tax_1000yen",
     "future_tax_per_capita_yen",
+    "future_tax_otawara_1000yen",
+    "future_tax_otawara_per_capita_yen",
     "net_cost_1000yen",
     "admin_cf_1000yen",
     "invest_cf_1000yen",

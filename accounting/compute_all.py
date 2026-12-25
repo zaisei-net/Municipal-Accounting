@@ -15,6 +15,7 @@
   prefecture, entity_id, entity_type, fiscal_year, accounting_type,
   population, total_assets_1000yen, mayor_assets_1000yen, total_liabilities_1000yen,
   renewal_reserve_1000yen, future_tax_1000yen, future_tax_per_capita_yen,
+  future_tax_otawara_1000yen, future_tax_otawara_per_capita_yen,
   net_cost_1000yen, admin_cf_1000yen, invest_cf_1000yen, finance_cf_1000yen,
   minority_interest_1000yen, loans_1000yen,
   renewal_infra_works_1000yen, renewal_abs_each_1000yen
@@ -79,6 +80,10 @@ def compute(
         if pop is None or pop == 0:
             return
         cb = citizen_burden_from_bs(bs, pop)
+        # 大田原市の方式（道路、橋りょう、トンネルを更新引当金から除く）の近似。
+        # 総務省の表には道路などだけの行がないので、インフラ資産の工作物の減価償却累計額を全部除く。
+        # 河川、公園、下水道管なども除くことになり、大田原市の方式の額より小さく出る
+        future_tax_otawara = cb.future_tax - bs.renewal_infra_works
         rows.append({
             "prefecture":                   bs.prefecture,
             "entity_id":                    bs.entity_id,
@@ -92,6 +97,8 @@ def compute(
             "renewal_reserve_1000yen":      bs.renewal_reserve,
             "future_tax_1000yen":           cb.future_tax,
             "future_tax_per_capita_yen":    round(cb.future_tax_per_capita * 1000),
+            "future_tax_otawara_1000yen":   future_tax_otawara,
+            "future_tax_otawara_per_capita_yen": round(future_tax_otawara / pop * 1000),
             "net_cost_1000yen":             pl.net_cost,
             "admin_cf_1000yen":             cf.admin_cf,
             "invest_cf_1000yen":            cf.invest_cf,
