@@ -472,6 +472,7 @@ footer{text-align:center;padding:32px 0 14px;font-size:11px;color:var(--text-dim
             <div class="taxbar-wrap">
               <div class="taxbar-labels"><span>地方税</span><span id="taxPctLabel">―%</span><span>その他財源</span></div>
               <div class="taxbar-track"><div class="taxbar-fill" id="taxBar" style="width:0%"></div><span class="taxbar-pct" id="taxBarPct"></span></div>
+              <div id="taxBarNote" style="display:none;margin-top:10px;font-size:11px;color:var(--text-dim)">東京都の割合は、都が特別区の区域で徴収する市町村税を含む地方税の額（歳入内訳の額）で計算しています。</div>
             </div>
           </div>
         </div>
@@ -1989,11 +1990,14 @@ function showData(muniName) {
   });
 
   // ── RevExp overview ──
+  // 東京都の local_tax は道府県税だけの額。歳入の地方税には、都が特別区の区域で徴収する市町村税も含まれる
+  const isTokyo = ds.prefecture==='全国（都道府県）' && d.name==='東京都';
+  const tokyoTaxAll = isTokyo ? (d.revenue_detail||[]).find(r=>(r.label||'').trim()==='地方税')?.amount : null;
   const bodyRE = $('bodyRevExp'); bodyRE.innerHTML='';
   [['歳入総額',d.revenue,d.revenue_prev,'neu'],
    ['歳出総額',d.expenditure,d.expenditure_prev,'neu'],
    ['歳入歳出差引',d.net_balance,null,cls(d.net_balance)],
-   ['地方税',d.local_tax,null,'neu'],
+   [isTokyo?'地方税（道府県税のみ）':'地方税',d.local_tax,null,'neu'],
   ].forEach(([l,v,p,c])=>{ if(v!=null) bodyRE.innerHTML+=makeRow(l,v,c,p,null,u); });
   $('cardRevExp').style.display = d.revenue!=null?'':'none';
 
@@ -2019,8 +2023,10 @@ function showData(muniName) {
   $('cardGenFinance').style.display = rvReg!=null?'':'none';
 
   // Tax bar
-  if (d.revenue && d.local_tax) {
-    const pct = Math.round(d.local_tax/d.revenue*100);
+  const taxForRatio = tokyoTaxAll ?? d.local_tax;
+  $('taxBarNote').style.display = tokyoTaxAll!=null?'':'none';
+  if (d.revenue && taxForRatio) {
+    const pct = Math.round(taxForRatio/d.revenue*100);
     $('taxBar').style.width='0%'; $('taxPctLabel').textContent=pct+'%'; $('taxBarPct').textContent=pct+'%'; $('taxBarPct').style.left='0%';
     $('cardTaxBar').style.display='';
     setTimeout(()=>{ $('taxBar').style.width=pct+'%'; $('taxBarPct').style.left=pct+'%'; },60);

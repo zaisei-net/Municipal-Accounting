@@ -367,7 +367,10 @@ def internal_checks(kind, m):
     lt = m.get("local_tax")
     if is_num(lt):
         out.append(("税目内訳の合計 = 地方税", _amount(td, "合計"), lt))
-        out.append(("歳入内訳の地方税 = 地方税", _amount(rd, "地方税"), lt))
+        rt = _amount(rd, "地方税")
+        # 東京都の歳入の地方税は、都が特別区の区域で徴収する市町村税を含み、local_tax（道府県税）より大きい
+        if not (kind == "pref" and m.get("name") == "東京都" and rt is not None and rt > lt):
+            out.append(("歳入内訳の地方税 = 地方税", rt, lt))
         if kind == "muni":
             leaf = sum(r["amount"] for r in td if isinstance(r, dict) and is_num(r.get("amount"))
                        and r.get("tax1") not in ("小計", "合計") and not str(r.get("label", "")).startswith("うち"))
