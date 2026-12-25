@@ -84,13 +84,15 @@ td.na{color:var(--border2);text-align:center;font-size:11px;}
 <header>
   <div class="header-badge">FUTURE TAX BURDEN</div>
   <h1>あなたのまちの<em>将来の税金</em></h1>
-  <div class="subtitle">全国1,727団体の試算データベース／住民の貸借対照表（吉田寛氏の方式）／令和6年度</div>
+  <div class="subtitle">全国1,757団体の試算データベース／住民の貸借対照表（吉田寛氏の方式）／令和6年度</div>
   <a href="index.html" class="nav-link">← 決算カードビューアへ</a>
 </header>
 
 <div class="note-box">
-  <strong>将来の税金</strong> = 負債合計 + 更新引当金（管理引当金）－ 資産合計。現在の資産価値を上回る負債・引当金の超過分であり、将来世代が負担する費用の目安。<br>
-  出典: 吉田寛「彦根市民の貸借対照表」（令和5年）・「大田原市の貸借対照表」（令和元年）ほか。更新引当金は取得原価主義に基づく管理引当金（減価償却累計額の合計）。団体間で対象資産の除外範囲に差がある場合あり。
+  <strong>将来の税金</strong> = 負債合計 + 更新引当金（管理引当金）－ 市長の資産。市長の資産は、現金預金、基金、投資、建設仮勘定などであり、道路や建物など供用中の公共財は市民の資産として引かない。将来の住民が負担する費用の目安である。<br>
+  更新引当金は、取得原価で計上した減価償却累計額の合計である。このページは道路、橋りょうなどの工作物を含める彦根市の方式で計算している。大田原市の方式は道路、橋りょう、トンネルを除くので、インフラの多い団体ほど額が小さくなる。<br>
+  出典: 吉田寛「彦根市民の貸借対照表」（令和5年）・「大田原市の貸借対照表」（令和元年）ほか。元の数値は総務省が公表する統一的な基準による財務書類（令和6年度）である。<br>
+  作成の過程: 式と方針は運営者が決め、計算のコードとこのページは AI（Claude）が書いた。彦根市の令和5年度の3つの会計区分で、原典の公表額との差が百万円単位の丸めの範囲に収まることを確かめた。
 </div>
 
 <div class="controls">
@@ -159,7 +161,7 @@ const COLS = [
   {key:'future_tax_per_capita_yen', label:'将来の税金\n(円/人)', sortable:true, fmt:v=>v==null?null:v.toLocaleString()},
   {key:'future_tax_1000yen', label:'将来の税金\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
   {key:'renewal_reserve_1000yen', label:'更新引当金\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
-  {key:'total_assets_1000yen', label:'資産合計\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
+  {key:'mayor_assets_1000yen', label:'市長の資産\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
   {key:'total_liabilities_1000yen', label:'負債合計\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
   {key:'net_cost_1000yen', label:'純行政コスト\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},
   {key:'admin_cf_1000yen', label:'業務活動CF\n(百万円)', sortable:true, fmt:v=>v==null?null:Math.round(v/1000).toLocaleString()},

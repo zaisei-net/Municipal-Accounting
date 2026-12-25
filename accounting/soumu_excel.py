@@ -34,6 +34,11 @@ _ROW_CURRENT_LIAB       = 75  # 流動負債
 _ROW_BONDS              = 68  # 地方債（固定負債内）
 _ROW_RETIRE             = 72  # 退職手当引当金
 _ROW_NET      = 90  # 純資産合計
+_ROW_MINORITY = 89  # 他団体出資等分
+_ROW_TANGIBLE = 9   # 有形固定資産
+_ROW_CIP      = (25, 34)  # 建設仮勘定（事業用資産、インフラ資産）
+_ROW_INFRA_WORKS_DEPR = 31  # インフラ資産の工作物減価償却累計額
+_ROW_LOANS    = (49, 58)  # 長期貸付金、短期貸付金
 
 # 更新引当金を構成する減価償却累計額の行（11行）
 _RENEWAL_ROWS = [
@@ -58,6 +63,9 @@ _ROW_TRANSFER    = 113  # 移転費用
 _ROW_INTEREST    = 110  # 支払利息
 _ROW_FEE_REV     = 119  # 使用料及び手数料
 _ROW_OTHER_REV   = 120  # その他収益
+_ROW_OTHER_COST  = (111, 112)  # 徴収不能引当金繰入額、その他（その他の業務費用の内訳）
+_ROW_EXT_LOSS    = 122  # 臨時損失
+_ROW_EXT_GAIN    = 128  # 臨時利益
 
 # --- CF 行インデックス ---
 _ROW_ADMIN_CF    = 181  # 業務活動収支
@@ -84,6 +92,17 @@ def _to_int(v) -> int:
         return 0
 
 
+def _has_value(v) -> bool:
+    """セルに数値があるか（空欄と横棒は、作成していないことを示す）。"""
+    if pd.isna(v):
+        return False
+    try:
+        float(str(v).strip())
+    except ValueError:
+        return False
+    return True
+
+
 def _renewal(df: pd.DataFrame, col: int) -> int:
     """更新引当金（減価償却累計額の合計の絶対値）を千円で返す。"""
     total = sum(float(v) for idx in _RENEWAL_ROWS
@@ -97,11 +116,15 @@ def read_sheet(
     df: pd.DataFrame,
     entity_type: str,
     fiscal_year: int,
+    prefecture: str = "",
 ) -> Generator[tuple[BalanceSheet, ActivityCostStatement, CashFlowStatement], None, None]:
     """
     シートのDataFrameから全団体×全会計区分の(BS, PL, CF)タプルを生成する。
 
     entity_type: "municipality" または "prefecture"
+    prefecture: 市区町村ファイルの都道府県名（都道府県ファイルでは団体名を使う）
+
+    資産合計に数値がない会計区分は、その団体が作成していないので返さない。
     """
     n_cols = df.shape[1]
     entity_start_cols = range(6, n_cols, 3)
@@ -117,6 +140,9 @@ def read_sheet(
             if col >= n_cols:
                 break
             acct_en = _ACCT_MAP[acct_ja]
+
+            if not _has_value(df.iloc[_ROW_ASSETS, col]):
+                continue
 
             # BS
             assets       = _to_int(df.iloc[_ROW_ASSETS, col])
@@ -145,6 +171,13 @@ def read_sheet(
                 other_long_liabilities=other_long,
                 net_assets=net,
                 renewal_reserve=renewal,
+                prefecture=prefecture or entity_id,
+                minority_interest=_to_int(df.iloc[_ROW_MINORITY, col]),
+                loans=sum(_to_int(df.iloc[r, col]) for r in _ROW_LOANS),
+                public_assets=(_to_int(df.iloc[_ROW_TANGIBLE, col])
+                               - sum(_to_int(df.iloc[r, col]) for r in _ROW_CIP)),
+                renewal_infra_works=abs(_to_int(df.iloc[_ROW_INFRA_WORKS_DEPR, col])),
+                renewal_abs_each=sum(abs(_to_int(df.iloc[r, col])) for r in _RENEWAL_ROWS),
             )
 
             # PL
@@ -160,17 +193,21 @@ def read_sheet(
                 financial_cost=_to_int(df.iloc[_ROW_INTEREST, col]),
                 fee_revenue=_to_int(df.iloc[_ROW_FEE_REV, col]),
                 other_revenue=_to_int(df.iloc[_ROW_OTHER_REV, col]),
+                other_operating_cost=sum(_to_int(df.iloc[r, col]) for r in _ROW_OTHER_COST),
+                extraordinary_loss=_to_int(df.iloc[_ROW_EXT_LOSS, col]),
+                extraordinary_gain=_to_int(df.iloc[_ROW_EXT_GAIN, col]),
             )
 
-            # CF
+            # CF（業務活動収支に数値がなければ、作成していないとみなす）
+            has_cf = _has_value(df.iloc[_ROW_ADMIN_CF, col])
             cf = CashFlowStatement(
                 entity_id=entity_id,
                 entity_type=entity_type,
                 fiscal_year=fiscal_year,
                 accounting_type=acct_en,
-                admin_cf=_to_int(df.iloc[_ROW_ADMIN_CF, col]),
-                invest_cf=_to_int(df.iloc[_ROW_INVEST_CF, col]),
-                finance_cf=_to_int(df.iloc[_ROW_FINANCE_CF, col]),
+                admin_cf=_to_int(df.iloc[_ROW_ADMIN_CF, col]) if has_cf else None,
+                invest_cf=_to_int(df.iloc[_ROW_INVEST_CF, col]) if has_cf else None,
+                finance_cf=_to_int(df.iloc[_ROW_FINANCE_CF, col]) if has_cf else None,
             )
 
             yield bs, pl, cf
@@ -202,7 +239,7 @@ def load_muni_file(
     for sheet in sheets:
         df = xl.parse(sheet, header=None)
         year = _parse_year(sheet)
-        result.extend(read_sheet(df, "municipality", year))
+        result.extend(read_sheet(df, "municipality", year, sheet.split("_", 1)[1]))
     return result
 
 

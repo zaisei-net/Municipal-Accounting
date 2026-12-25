@@ -26,18 +26,19 @@ def _to_int_pop(v) -> int | None:
         return None
 
 
-def load_muni_population(path: str | Path) -> dict[str, int]:
+def load_muni_population(path: str | Path) -> dict[tuple[str, str], int]:
     """
-    市区町村指標一覧 Excel から {団体名: 人口} の辞書を返す。
+    市区町村指標一覧 Excel から {(都道府県名, 団体名): 人口} の辞書を返す。
+    同名の市町村（府中市、池田町など24組）があるので、団体名だけをキーにしない。
     人口が取得できない団体は除外する。
     """
     df = pd.read_excel(path, header=None, engine="openpyxl")
-    result: dict[str, int] = {}
+    result: dict[tuple[str, str], int] = {}
     for _, row in df.iterrows():
-        name = row.iloc[2]
+        pref, name = row.iloc[1], row.iloc[2]
         pop  = _to_int_pop(row.iloc[5])
-        if isinstance(name, str) and name.strip() and pop is not None:
-            result[name.strip()] = pop
+        if isinstance(pref, str) and isinstance(name, str) and name.strip() and pop is not None:
+            result[(pref.strip(), name.strip())] = pop
     return result
 
 

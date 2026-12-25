@@ -6,7 +6,9 @@
     --csv data/yoshida_r6.csv \
     --out path/to/jsons/yoshida/yoshida_r6.json
 
-出力形式（団体名キー → 会計区分キー → 指標）:
+出力形式（団体名キー → 会計区分キー → 指標）。
+同名の市町村があるときだけ「池田町（長野県）」のように都道府県名を付ける。
+作成していない会計区分のキーはなく、作成していない資金収支計算書の値は null:
   {
     "鳥取県": {
       "general": {
@@ -17,6 +19,7 @@
         "invest_cf_1000yen": -5000000,
         "finance_cf_1000yen": -2000000,
         "total_assets_1000yen": 999999000,
+        "mayor_assets_1000yen": 111111000,
         "total_liabilities_1000yen": 888888000,
         "renewal_reserve_1000yen": 777777000,
         "population": 534003
@@ -46,6 +49,7 @@ NUMERIC_COLS = [
     "invest_cf_1000yen",
     "finance_cf_1000yen",
     "total_assets_1000yen",
+    "mayor_assets_1000yen",
     "total_liabilities_1000yen",
     "renewal_reserve_1000yen",
     "population",
@@ -58,12 +62,20 @@ def export(csv_path: str | pathlib.Path, out_path: str | pathlib.Path) -> int:
     """
     df = pd.read_csv(csv_path)
 
+    # 同じ団体名が複数の都道府県にあるもの
+    pairs = df[["prefecture", "entity_id"]].drop_duplicates()
+    dup = set(pairs.loc[pairs["entity_id"].duplicated(keep=False), "entity_id"])
+
     out: dict = {}
     for _, row in df.iterrows():
         name = str(row["entity_id"])
+        if name in dup:
+            name = f"{name}（{row['prefecture']}）"
         acct = str(row["accounting_type"])
         if name not in out:
             out[name] = {}
+        if acct in out[name]:
+            raise ValueError(f"同じ団体と会計区分が重なっています: {name} {acct}")
         entry: dict = {}
         for col in NUMERIC_COLS:
             if col in row.index:

@@ -12,10 +12,14 @@
   --prefectures: 計算対象の都道府県名をカンマ区切りで指定（省略時は全都道府県）
 
 出力列:
-  entity_id, entity_type, fiscal_year, accounting_type,
-  population, total_assets_1000yen, total_liabilities_1000yen,
+  prefecture, entity_id, entity_type, fiscal_year, accounting_type,
+  population, total_assets_1000yen, mayor_assets_1000yen, total_liabilities_1000yen,
   renewal_reserve_1000yen, future_tax_1000yen, future_tax_per_capita_yen,
-  net_cost_1000yen, admin_cf_1000yen, invest_cf_1000yen, finance_cf_1000yen
+  net_cost_1000yen, admin_cf_1000yen, invest_cf_1000yen, finance_cf_1000yen,
+  minority_interest_1000yen, loans_1000yen,
+  renewal_infra_works_1000yen, renewal_abs_each_1000yen
+
+作成していない会計区分の行は出さない。資金収支計算書がない場合、cf の列は空欄になる。
 """
 from __future__ import annotations
 
@@ -76,12 +80,14 @@ def compute(
             return
         cb = citizen_burden_from_bs(bs, pop)
         rows.append({
+            "prefecture":                   bs.prefecture,
             "entity_id":                    bs.entity_id,
             "entity_type":                  bs.entity_type,
             "fiscal_year":                  bs.fiscal_year,
             "accounting_type":              bs.accounting_type,
             "population":                   pop,
             "total_assets_1000yen":         bs.total_assets,
+            "mayor_assets_1000yen":         bs.mayor_assets,
             "total_liabilities_1000yen":    bs.total_liabilities,
             "renewal_reserve_1000yen":      bs.renewal_reserve,
             "future_tax_1000yen":           cb.future_tax,
@@ -90,6 +96,10 @@ def compute(
             "admin_cf_1000yen":             cf.admin_cf,
             "invest_cf_1000yen":            cf.invest_cf,
             "finance_cf_1000yen":           cf.finance_cf,
+            "minority_interest_1000yen":    bs.minority_interest,
+            "loans_1000yen":                bs.loans,
+            "renewal_infra_works_1000yen":  bs.renewal_infra_works,
+            "renewal_abs_each_1000yen":     bs.renewal_abs_each,
         })
 
     # 都道府県
@@ -107,7 +117,7 @@ def compute(
         fname = f"muni_{pref_name}_r6.xlsx"
         path = _download(url, cache_dir, fname)
         for bs, pl, cf in load_muni_file(path):
-            _append(bs, pl, cf, muni_pop.get(bs.entity_id))
+            _append(bs, pl, cf, muni_pop.get((bs.prefecture, bs.entity_id)))
 
     return rows
 
