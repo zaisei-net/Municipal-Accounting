@@ -103,13 +103,29 @@ def _has_value(v) -> bool:
     return True
 
 
-def _renewal(df: pd.DataFrame, col: int) -> int:
-    """更新引当金（減価償却累計額の合計の絶対値）を千円で返す。"""
-    total = sum(float(v) for idx in _RENEWAL_ROWS
-                if not pd.isna(v := df.iloc[idx, col])
-                and str(v).strip() != "-"
-                and isinstance(v, (int, float)))
-    return int(abs(total) * 1000)
+# 原本で減価償却累計額の行がずれている団体の正しい値（百万円）。
+# 新城市の全体会計（令和6年度）は、事業用資産の建物と工作物の値が1行から2行下にずれている
+_DEPR_CORRECTIONS: dict[tuple[str, str, int, str], dict[int, float]] = {
+    ("愛知県", "新城市", 2024, "whole"): {14: -45344, 16: -2360, 18: 0},
+}
+
+
+def _depreciation(df: pd.DataFrame, col: int, row: int, fix: dict[int, float]) -> int:
+    """減価償却累計額の大きさ（千円、正）を返す。
+
+    正の値は、取得価額があり累計額がそれ以下なら符号の誤りとして数える。
+    取得価額の行が空か累計額より小さいときは、取得価額が入っているとみなして数えない。
+    """
+    d = _to_int(fix.get(row, df.iloc[row, col]))
+    if d <= 0:
+        return -d
+    gross = _to_int(df.iloc[row - 1, col])
+    return d if d <= gross else 0
+
+
+def _renewal(df: pd.DataFrame, col: int, fix: dict[int, float]) -> int:
+    """更新引当金（減価償却累計額の合計）を千円で返す。"""
+    return sum(_depreciation(df, col, r, fix) for r in _RENEWAL_ROWS)
 
 
 def read_sheet(
@@ -155,7 +171,9 @@ def read_sheet(
             retire       = _to_int(df.iloc[_ROW_RETIRE, col])
             other_long   = liab - cur_liab - bonds - retire
             net          = _to_int(df.iloc[_ROW_NET, col])
-            renewal      = _renewal(df, col)
+            fix          = _DEPR_CORRECTIONS.get(
+                (prefecture or entity_id, entity_id, fiscal_year, acct_en), {})
+            renewal      = _renewal(df, col, fix)
 
             bs = BalanceSheet(
                 entity_id=entity_id,
@@ -176,7 +194,7 @@ def read_sheet(
                 loans=sum(_to_int(df.iloc[r, col]) for r in _ROW_LOANS),
                 public_assets=(_to_int(df.iloc[_ROW_TANGIBLE, col])
                                - sum(_to_int(df.iloc[r, col]) for r in _ROW_CIP)),
-                renewal_infra_works=abs(_to_int(df.iloc[_ROW_INFRA_WORKS_DEPR, col])),
+                renewal_infra_works=_depreciation(df, col, _ROW_INFRA_WORKS_DEPR, fix),
                 renewal_abs_each=sum(abs(_to_int(df.iloc[r, col])) for r in _RENEWAL_ROWS),
             )
 
